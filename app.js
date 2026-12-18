@@ -658,21 +658,21 @@ function attach(device) {
   panel.start();
 }
 
-async function connect(Driver) {
+async function connect() {
   let devices;
   try {
-    devices = await navigator.hid.requestDevice({ filters: Driver.filters });
+    devices = await navigator.hid.requestDevice({ filters: DRIVERS.flatMap((Driver) => Driver.filters) });
   } catch (error) {
     alert(error.message);
     return;
   }
   if (!devices.length) return; // The picker was closed.
-  const device = devices.find((d) => Driver.matches(d));
-  if (!device) {
+  const usable = devices.filter((d) => driverFor(d));
+  if (!usable.length) {
     alert('選到的裝置沒有可用的設定介面。');
     return;
   }
-  attach(device);
+  usable.forEach(attach);
 }
 
 function init() {
@@ -681,11 +681,10 @@ function init() {
     $('#unsupported').hidden = false;
     return;
   }
-  for (const Driver of DRIVERS) {
-    const button = el(`<button class="primary">連接 ${esc(Driver.label)}</button>`);
-    button.onclick = () => connect(Driver);
-    $('#add').append(button);
-  }
+  $('#supported').innerHTML = DRIVERS.map((Driver) => `<li><b>${esc(Driver.label)}</b>：${esc(Driver.summary ?? '')}</li>`).join('');
+  const button = el('<button class="primary">連接裝置</button>');
+  button.onclick = connect;
+  $('#add').append(button);
   navigator.hid.addEventListener('connect', (event) => attach(event.device));
   navigator.hid.addEventListener('disconnect', (event) => panels.get(event.device)?.remove());
   navigator.hid.getDevices().then((devices) => devices.forEach(attach));
