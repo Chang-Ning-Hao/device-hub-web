@@ -6,8 +6,8 @@
   <title>Device Hub</title>
   <meta name="description" content="用瀏覽器設定 AULA SC380 滑鼠、Ctrl 87 鍵盤與 AL80 鍵盤螢幕">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='8' width='26' height='16' rx='4' fill='%230a6cff'/%3E%3Ccircle cx='10' cy='16' r='2.5' fill='white'/%3E%3Crect x='15' y='14' width='9' height='4' rx='2' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=13">
-  <script type="module" src="app.js?v=13"></script>
+  <link rel="stylesheet" href="style.css?v=14">
+  <script type="module" src="app.js?v=14"></script>
 </head>
 <body>
   <header class="top">
@@ -30,7 +30,6 @@
       <p>按右上角的「連接裝置」，從瀏覽器跳出的清單選擇裝置，可以一次選好幾個。允許一次之後，下次開啟網頁會自動連上。</p>
       <p>目前支援：</p>
       <ul id="supported"></ul>
-      <p>AULA SC380 在 Windows 上要搭配「本機小程式」：Chrome 拿不到這顆滑鼠的設定介面，小程式代為轉交。在頁尾按「啟用」，並照<a href="https://github.com/Chang-Ning-Hao/device-hub/tree/main/helper" target="_blank" rel="noopener">說明</a>執行它。</p>
     </section>
     <section class="empty" id="unmatched" hidden>
       <h2>已允許但無法使用的裝置</h2>
@@ -41,7 +40,6 @@
 
   <footer>
     <span>設定直接寫進裝置，關掉網頁後仍會保留。同一個裝置同時只能被一個網頁開啟。</span>
-    <span id="helper"></span>
     <span id="version"></span>
   </footer>
 </body>

@@ -6,7 +6,7 @@
 
 | 裝置 | 設定 |
 | --- | --- |
-| AULA SC380 滑鼠 | 電量、5 段 DPI 與使用中檔位、回報率、閒置休眠、按鍵防抖（Windows 需搭配[本機小程式](https://github.com/Chang-Ning-Hao/device-hub/tree/main/helper)） |
+| AULA SC380 滑鼠 | 電量、5 段 DPI 與使用中檔位、回報率、閒置休眠、按鍵防抖 |
 | AL80 鍵盤螢幕 | 同步時間、上傳圖片、上傳 GIF 動畫（GIF 1、GIF 2、開機動畫）與播放速度、切換顯示畫面、刪除圖片與 GIF |
 | Ctrl 87 鍵盤 | 電量、背光燈效／亮度／速度／顏色、點陣螢幕效果、GIF 動畫編輯與寫入、回報率、全鍵無衝、Mac 模式、Win 鎖、Snap Tap、休眠 |
 
