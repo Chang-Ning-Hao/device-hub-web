@@ -902,7 +902,7 @@ async function connect() {
   }
   const lines = devices.map((d) => {
     const Driver = driverFor(d);
-    return `${describe(d)}\n  → ${Driver ? `對上「${Driver.label}」，${attach(d)}` : '沒有對得上的驅動'}`;
+    return `${describe(d)}\n  → ${Driver ? `對上「${Driver.label}」，${attach(d)}` : `沒有對得上的驅動${hint(d)}`}`;
   });
   status(`Chrome 交回 ${devices.length} 個裝置：\n\n${lines.join('\n\n')}`);
   showUnmatched();
@@ -913,11 +913,25 @@ const describe = (d) => `${d.productName}（${hex4(d.vendorId)}:${hex4(d.product
   + d.collections.map((c) => `  usage page ${hex4(c.usagePage)} / usage ${hex4(c.usage)}，`
     + `輸出報告 ${c.outputReports.map((r) => r.reportId).join(',') || '無'}，輸入報告 ${c.inputReports.map((r) => r.reportId).join(',') || '無'}`).join('\n');
 
+/**
+ * Why a known device has no usable interface. The SC380's cable settings interface
+ * (FF02) declares its 32-byte reports without usages, so Chrome on Windows sees no
+ * reports on it and never offers it; only the receiver works there.
+ */
+function hint(d) {
+  if (d.vendorId === 0x088d && d.productId === 0x062e) {
+    return '\n  這是 AULA SC380 插 USB 線時的一般滑鼠介面。滑鼠的設定介面沒有宣告報告格式，'
+      + '\n  Windows 上的 Chrome 拿不到它，所以有線模式沒辦法在網頁設定。'
+      + '\n  請把滑鼠底部開關切到 2.4G，用接收器連線（線可以繼續插著充電）。';
+  }
+  return '';
+}
+
 /** Lists allowed devices no driver takes, with the collections Chrome reports. */
 async function showUnmatched() {
   const devices = (await navigator.hid.getDevices()).filter((d) => !driverFor(d));
   $('#unmatched').hidden = !devices.length;
-  $('#unmatched-list').textContent = devices.map(describe).join('\n\n');
+  $('#unmatched-list').textContent = devices.map((d) => describe(d) + hint(d)).join('\n\n');
 }
 
 function init() {
