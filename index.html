@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Device Hub</title>
+  <meta name="description" content="用瀏覽器設定 AULA SC380 滑鼠與 Ctrl 87 鍵盤">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='8' width='26' height='16' rx='4' fill='%230a6cff'/%3E%3Ccircle cx='10' cy='16' r='2.5' fill='white'/%3E%3Crect x='15' y='14' width='9' height='4' rx='2' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>Device Hub</h1>
+      <p>在瀏覽器裡設定桌面周邊，不用安裝驅動程式</p>
+    </div>
+    <div class="add" id="add"></div>
+  </header>
+
+  <div class="notice" id="unsupported" hidden>
+    這個瀏覽器不支援 WebHID。請用電腦版 Chrome 或 Edge 開啟這個網頁。
+  </div>
+
+  <main id="devices">
+    <section class="empty" id="empty">
+      <h2>還沒有連接裝置</h2>
+      <p>按右上角的按鈕，從瀏覽器跳出的清單選擇裝置。允許一次之後，下次開啟網頁會自動連上。</p>
+      <ul>
+        <li><b>AULA SC380 滑鼠</b>：2.4G 接收器或 USB 線。DPI、回報率、休眠、按鍵防抖。</li>
+        <li><b>Ctrl 87 鍵盤</b>：USB 線。背光、點陣螢幕與 GIF 動畫、回報率、全鍵無衝等。</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <span>設定直接寫進裝置，關掉網頁後仍會保留。同一個裝置同時只能被一個網頁開啟。</span>
+    <span id="version"></span>
+  </footer>
+</body>
+</html>
