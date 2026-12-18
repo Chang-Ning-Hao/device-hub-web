@@ -22,6 +22,8 @@
 - `index.html`、`style.css`、`app.js`：網站本身，純靜態檔案，由 GitHub Pages 發布。
 - `lib/device-hub/`：驅動程式庫，從 [device-hub](https://github.com/Chang-Ning-Hao/device-hub) 的 `src/` 複製過來，來源的 commit 記在 `SOURCE.txt`。
 
+改了 `app.js`、`style.css` 或驅動之後，把 `index.html` 和 `app.js` 裡的 `?v=` 版本號加 1，瀏覽器才不會繼續用快取的舊檔。
+
 驅動有更新時：
 
 ```powershell
