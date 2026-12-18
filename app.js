@@ -1,4 +1,4 @@
-import { DRIVERS, AulaSC380, Ctrl87, AL80Screen, driverFor, supported, VERSION, sc380, ctrl87, matrix, al80 } from './lib/device-hub/index.js?v=5';
+import { DRIVERS, AulaSC380, Ctrl87, AL80Screen, driverFor, supported, VERSION, sc380, ctrl87, matrix, al80 } from './lib/device-hub/index.js?v=6';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -880,7 +880,11 @@ async function connect() {
   if (!devices.length) return; // The picker was closed.
   const usable = devices.filter((d) => driverFor(d));
   if (!usable.length) {
-    alert('選到的裝置沒有可用的設定介面。');
+    const hex = (n) => n.toString(16).padStart(4, '0').toUpperCase();
+    const list = devices.map((d) => `${d.productName}（${hex(d.vendorId)}:${hex(d.productId)}）\n`
+      + d.collections.map((c) => `  usage page ${hex(c.usagePage)} / usage ${hex(c.usage)}，`
+        + `輸出 ${c.outputReports.map((r) => r.reportId).join(',') || '無'}，輸入 ${c.inputReports.map((r) => r.reportId).join(',') || '無'}`).join('\n')).join('\n');
+    alert(`選到的裝置沒有可用的設定介面。Chrome 看到的是：\n\n${list}`);
     return;
   }
   usable.forEach(attach);
