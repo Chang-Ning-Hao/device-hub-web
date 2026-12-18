@@ -183,3 +183,5 @@ footer {
   color: var(--muted);
   font-size: 13px;
 }
+
+button.link { background: none; border: 0; padding: 0; color: var(--accent, #0a6cff); cursor: pointer; font: inherit; text-decoration: underline; }

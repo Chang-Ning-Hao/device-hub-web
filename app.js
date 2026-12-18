@@ -1,4 +1,4 @@
-import { DRIVERS, AulaSC380, Ctrl87, AL80Screen, driverFor, sameLink, supported, VERSION, sc380, ctrl87, matrix, al80 } from './lib/device-hub/index.js?v=10';
+import { DRIVERS, AulaSC380, Ctrl87, AL80Screen, Bridge, driverFor, sameLink, supported, VERSION, sc380, ctrl87, matrix, al80 } from './lib/device-hub/index.js?v=13';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -921,7 +921,7 @@ const describe = (d) => `${d.productName}（${hex4(d.vendorId)}:${hex4(d.product
 function hint(d) {
   if ((d.vendorId === 0x088d && d.productId === 0x062e) || (d.vendorId === 0x089d && d.productId === 0x062f)) {
     return '\n  這是 AULA SC380 的一般滑鼠介面，不是設定介面。滑鼠的設定介面沒有宣告報告格式，'
-      + '\n  Windows 上的 Chrome 拿不到它，所以目前在 Windows 沒辦法用網頁設定這顆滑鼠（接收器和 USB 線都一樣）。';
+      + '\n  Windows 上的 Chrome 拿不到它，請改用頁尾的「本機小程式」連線（接收器和 USB 線都一樣）。';
   }
   return '';
 }
@@ -931,6 +931,48 @@ async function showUnmatched() {
   const devices = (await navigator.hid.getDevices()).filter((d) => !driverFor(d));
   $('#unmatched').hidden = !devices.length;
   $('#unmatched-list').textContent = devices.map((d) => describe(d) + hint(d)).join('\n\n');
+}
+
+// ---- 本機小程式：Chrome 拿不到的介面（SC380 的設定介面）從這裡來 ----
+
+const HELPER_KEY = 'device-hub:helper';
+const HELPER_DOC = 'https://github.com/Chang-Ning-Hao/device-hub/tree/main/helper';
+let bridge = null;
+
+function showHelper() {
+  const node = $('#helper');
+  if (!bridge) {
+    node.innerHTML = '本機小程式：未啟用 <button class="link" data-on>啟用</button>'
+      + ` · <a href="${HELPER_DOC}" target="_blank" rel="noopener">這是什麼</a>`;
+    $('[data-on]', node).onclick = () => {
+      localStorage.setItem(HELPER_KEY, '1');
+      startHelper();
+    };
+  } else if (bridge.connected) {
+    node.innerHTML = `本機小程式：已連線 ${esc(bridge.version ?? '')} <button class="link" data-off>停用</button>`;
+  } else {
+    node.innerHTML = '本機小程式：沒有在執行，每 5 秒重試'
+      + ` · <a href="${HELPER_DOC}" target="_blank" rel="noopener">怎麼執行</a> <button class="link" data-off>停用</button>`;
+  }
+  const off = $('[data-off]', node);
+  if (off) off.onclick = () => {
+    localStorage.removeItem(HELPER_KEY);
+    const old = bridge;
+    bridge = null;
+    old.getDevices().forEach((device) => panels.get(device)?.remove());
+    old.stop();
+    showHelper();
+  };
+}
+
+function startHelper() {
+  if (bridge) return;
+  bridge = new Bridge();
+  bridge.addEventListener('state', showHelper);
+  bridge.addEventListener('connect', (event) => attach(event.device));
+  bridge.addEventListener('disconnect', (event) => panels.get(event.device)?.remove());
+  bridge.start();
+  showHelper();
 }
 
 function init() {
@@ -948,6 +990,8 @@ function init() {
   window.addEventListener('unhandledrejection', (event) => status(`網頁出錯：${event.reason?.stack ?? event.reason}`, true));
   navigator.hid.addEventListener('disconnect', (event) => panels.get(event.device)?.remove());
   navigator.hid.getDevices().then((devices) => devices.forEach(attach)).then(showUnmatched);
+  if (localStorage.getItem(HELPER_KEY)) startHelper();
+  else showHelper();
 }
 
 init();
