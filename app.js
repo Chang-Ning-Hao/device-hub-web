@@ -914,15 +914,14 @@ const describe = (d) => `${d.productName}（${hex4(d.vendorId)}:${hex4(d.product
     + `輸出報告 ${c.outputReports.map((r) => r.reportId).join(',') || '無'}，輸入報告 ${c.inputReports.map((r) => r.reportId).join(',') || '無'}`).join('\n');
 
 /**
- * Why a known device has no usable interface. The SC380's cable settings interface
- * (FF02) declares its 32-byte reports without usages, so Chrome on Windows sees no
- * reports on it and never offers it; only the receiver works there.
+ * Why a known device has no usable interface. The SC380's settings interface (FF02,
+ * on both the receiver and the cable) declares its 32-byte reports without usages,
+ * so Chrome on Windows sees no reports on it and never offers it.
  */
 function hint(d) {
-  if (d.vendorId === 0x088d && d.productId === 0x062e) {
-    return '\n  這是 AULA SC380 插 USB 線時的一般滑鼠介面。滑鼠的設定介面沒有宣告報告格式，'
-      + '\n  Windows 上的 Chrome 拿不到它，所以有線模式沒辦法在網頁設定。'
-      + '\n  請把滑鼠底部開關切到 2.4G，用接收器連線（線可以繼續插著充電）。';
+  if ((d.vendorId === 0x088d && d.productId === 0x062e) || (d.vendorId === 0x089d && d.productId === 0x062f)) {
+    return '\n  這是 AULA SC380 的一般滑鼠介面，不是設定介面。滑鼠的設定介面沒有宣告報告格式，'
+      + '\n  Windows 上的 Chrome 拿不到它，所以目前在 Windows 沒辦法用網頁設定這顆滑鼠（接收器和 USB 線都一樣）。';
   }
   return '';
 }
