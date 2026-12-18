@@ -1,4 +1,4 @@
-import { DRIVERS, AulaSC380, Ctrl87, AL80Screen, driverFor, supported, VERSION, sc380, ctrl87, matrix, al80 } from './lib/device-hub/index.js?v=4';
+import { DRIVERS, AulaSC380, Ctrl87, AL80Screen, driverFor, supported, VERSION, sc380, ctrl87, matrix, al80 } from './lib/device-hub/index.js?v=5';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
