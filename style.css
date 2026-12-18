@@ -167,6 +167,8 @@ canvas.dots { background: #111; border-radius: 10px; touch-action: none; cursor:
 .screen-pick select, .screen-pick input[type="file"] { min-width: 0; max-width: 100%; }
 canvas.screen { width: 144px; image-rendering: pixelated; background: #000; border-radius: 8px; border: 6px solid #1c1c1e; }
 
+#unmatched-list { white-space: pre-wrap; font-size: 13px; background: #f5f5f7; padding: 12px; border-radius: 8px; }
+
 footer {
   max-width: 1080px;
   margin: 0 auto;
