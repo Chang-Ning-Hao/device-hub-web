@@ -1,4 +1,4 @@
-import { DRIVERS, AulaSC380, Ctrl87, AL80Screen, driverFor, supported, VERSION, sc380, ctrl87, matrix, al80 } from './lib/device-hub/index.js?v=6';
+import { DRIVERS, AulaSC380, Ctrl87, AL80Screen, driverFor, sameLink, supported, VERSION, sc380, ctrl87, matrix, al80 } from './lib/device-hub/index.js?v=7';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -860,9 +860,11 @@ function updateEmpty() {
 function attach(device) {
   const Driver = driverFor(device);
   if (!Driver || panels.has(device)) return;
-  // One panel per kind of device: a receiver can show up as several HID devices.
-  if ([...panels.values()].some((p) => p.driver.constructor === Driver)) return;
-  const panel = new (PANELS.get(Driver))(new Driver(device));
+  // One panel per link: a receiver can show up as several HID devices, but the
+  // same mouse on its receiver and on its cable gets a panel for each.
+  const driver = new Driver(device);
+  if ([...panels.values()].some((p) => sameLink(p.driver, driver))) return;
+  const panel = new (PANELS.get(Driver))(driver);
   panels.set(device, panel);
   $('#devices').append(panel.root);
   updateEmpty();
