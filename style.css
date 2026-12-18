@@ -161,6 +161,12 @@ canvas.dots { background: #111; border-radius: 10px; touch-action: none; cursor:
 .frames canvas.on { border-color: var(--accent); }
 .frames .count { color: var(--muted); font-size: 13px; align-self: center; }
 
+/* AL80 screen */
+.screen-pick { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
+.screen-pick .row { flex-wrap: wrap; }
+.screen-pick select, .screen-pick input[type="file"] { min-width: 0; max-width: 100%; }
+canvas.screen { width: 144px; image-rendering: pixelated; background: #000; border-radius: 8px; border: 6px solid #1c1c1e; }
+
 footer {
   max-width: 1080px;
   margin: 0 auto;

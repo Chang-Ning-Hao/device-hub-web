@@ -1,4 +1,4 @@
-import { DRIVERS, AulaSC380, Ctrl87, driverFor, supported, VERSION, sc380, ctrl87, matrix } from './lib/device-hub/index.js?v=3';
+import { DRIVERS, AulaSC380, Ctrl87, AL80Screen, driverFor, supported, VERSION, sc380, ctrl87, matrix, al80 } from './lib/device-hub/index.js?v=4';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -639,8 +639,219 @@ class MatrixEditor {
   }
 }
 
+/** Draws an image (or video frame) into width x height: cover crops, contain letterboxes. */
+function fit(source, sw, sh, width, height, mode) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, width, height);
+  const scale = mode === 'cover' ? Math.max(width / sw, height / sh) : Math.min(width / sw, height / sh);
+  const [w, h] = [sw * scale, sh * scale];
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, (width - w) / 2, (height - h) / 2, w, h);
+  return ctx.getImageData(0, 0, width, height);
+}
+
+/** Every frame of an animated image file as ImageData, with its duration in ms. */
+async function decodeAnimation(file, width, height, mode) {
+  if (!('ImageDecoder' in window)) throw new Error('這個瀏覽器不能解開 GIF，請用新版 Chrome 或 Edge');
+  const decoder = new ImageDecoder({ data: await file.arrayBuffer(), type: file.type || 'image/gif' });
+  await decoder.tracks.ready;
+  const count = decoder.tracks.selectedTrack?.frameCount ?? 1;
+  const frames = [];
+  for (let i = 0; i < count; i++) {
+    const { image } = await decoder.decode({ frameIndex: i });
+    frames.push({ image: fit(image, image.displayWidth, image.displayHeight, width, height, mode), ms: (image.duration ?? 100000) / 1000 });
+    image.close();
+  }
+  decoder.close();
+  return frames;
+}
+
+/** Picks n frames spread over the list (repeats them when there are fewer). */
+const spread = (list, n) => Array.from({ length: n }, (_, i) => list[Math.floor((i * list.length) / n)]);
+
+class ScreenPanel extends Panel {
+  constructor(driver) {
+    const fps = store.get('al80.fps', 24);
+    super(driver, `
+      <div class="grid">
+        <div class="group">
+          <h3>時間與畫面</h3>
+          <div class="row"><span class="label">時鐘</span><button data-act="clock">同步電腦時間</button></div>
+          <div class="row"><span class="label">顯示</span>
+            <div class="segmented">${[['home', '主頁'], ['picture', '圖片'], ['gif', 'GIF']].map(([page, name]) => `<button type="button" data-act="page" value="${page}">${name}</button>`).join('')}</div></div>
+          <p class="hint">這個螢幕不會回報目前的狀態，所以這裡只能寫入，沒辦法讀回。上傳圖片或 GIF 之後，按上面的按鈕切到對應的畫面。</p>
+        </div>
+        <div class="group">
+          <h3>圖片</h3>
+          <div class="screen-pick">
+            <canvas class="screen" data-c="picture" width="${al80.WIDTH}" height="${al80.HEIGHT}"></canvas>
+            <div>
+              <div class="row"><label>檔案</label><input type="file" accept="image/*" data-f="picture"></div>
+              <div class="row"><label>縮放</label><select data-f="picture-fit">${option('cover', '填滿（裁掉多的）')}${option('contain', '完整顯示（補黑邊）')}</select></div>
+              <p class="hint">螢幕是 ${al80.WIDTH}×${al80.HEIGHT}（直的），圖片會自動縮放。</p>
+            </div>
+          </div>
+          <div class="actions">
+            <button data-act="delete-pictures">刪除鍵盤上的圖片</button>
+            <button data-act="picture" class="primary">寫入圖片</button>
+          </div>
+        </div>
+        <div class="group wide">
+          <h3>GIF 動畫</h3>
+          <div class="screen-pick">
+            <canvas class="screen" data-c="gif" width="${al80.WIDTH}" height="${al80.HEIGHT}"></canvas>
+            <div>
+              <div class="row"><label>檔案</label><input type="file" accept="image/gif,image/webp,image/png" data-f="gif"></div>
+              <div class="row"><label>縮放</label><select data-f="gif-fit">${option('cover', '填滿（裁掉多的）')}${option('contain', '完整顯示（補黑邊）')}</select></div>
+              <div class="row"><label>寫到</label><select data-f="slot">${Object.entries(al80.SLOTS).map(([slot, [name, height]]) => option(slot, `${name}（${al80.WIDTH}×${height}，${slot === '2' ? `${al80.BOOT_FRAMES} 格` : `最多 ${al80.MAX_FRAMES} 格`}）`)).join('')}</select></div>
+              <div class="row"><label>播放速度</label><input type="range" data-f="fps" min="1" max="30" step="1" value="${fps}"><output data-o="fps">${fps}</output></div>
+              <p class="hint" data-gif-info>選一個 GIF 檔。影格太多會平均挑掉一些；開機動畫固定 ${al80.BOOT_FRAMES} 格。寫入時每 16 格要等鍵盤清除記憶體約 3 秒，64 格大約一分鐘。</p>
+            </div>
+          </div>
+          <div class="actions">
+            <button data-act="delete-gif">清除這個欄位</button>
+            <button data-act="fps">只套用播放速度</button>
+            <button data-act="gif" class="primary">寫入 GIF</button>
+          </div>
+        </div>
+      </div>`);
+    this.gif = null; // { frames: [{image, ms}], name }
+    this.picture = null; // ImageBitmap
+    $('[data-act="reload"]', this.root).hidden = true;
+    $('[data-act="clock"]', this.root).onclick = () => this.syncClock();
+    $$('[data-act="page"]', this.root).forEach((button) => {
+      button.onclick = () => this.run('切換畫面', () => this.driver.showPage(button.value), `已切到「${button.textContent}」`);
+    });
+    $('[data-f="picture"]', this.root).onchange = (event) => this.loadPicture(event.target.files[0]);
+    $('[data-f="picture-fit"]', this.root).onchange = () => this.drawPicture();
+    $('[data-act="picture"]', this.root).onclick = () => this.writePicture();
+    $('[data-act="delete-pictures"]', this.root).onclick = () => {
+      if (confirm('刪除鍵盤上儲存的圖片？')) this.run('刪除圖片', () => this.driver.deletePictures(), '已刪除鍵盤上的圖片');
+    };
+    $('[data-f="gif"]', this.root).onchange = () => this.loadGif();
+    $('[data-f="gif-fit"]', this.root).onchange = () => this.loadGif();
+    $('[data-f="slot"]', this.root).onchange = () => this.loadGif();
+    $('[data-f="fps"]', this.root).oninput = (event) => { $('[data-o="fps"]', this.root).textContent = event.target.value; };
+    $('[data-act="gif"]', this.root).onclick = () => this.writeGif();
+    $('[data-act="fps"]', this.root).onclick = () => {
+      const [fps, slot] = [this.fps(), this.slot()];
+      this.run('寫入播放速度', async () => { await this.driver.setFps(fps, slot); return true; }, `${al80.SLOTS[slot][0]} 改成 ${fps} FPS`)
+        .then((ok) => ok && store.set('al80.fps', fps));
+    };
+    $('[data-act="delete-gif"]', this.root).onclick = () => {
+      const slot = this.slot();
+      if (confirm(`清除鍵盤上的「${al80.SLOTS[slot][0]}」？`)) this.run('清除 GIF', () => this.driver.deleteGif(slot), `已清除「${al80.SLOTS[slot][0]}」`);
+    };
+    this.refreshControls();
+  }
+
+  slot() {
+    return Number($('[data-f="slot"]', this.root).value);
+  }
+
+  fps() {
+    return Number($('[data-f="fps"]', this.root).value);
+  }
+
+  stop() {
+    clearTimeout(this.playTimer);
+  }
+
+  refreshControls() {
+    $('[data-act="picture"]', this.root).disabled = this.busy || !this.picture;
+    $('[data-act="gif"]', this.root).disabled = this.busy || !this.gif;
+  }
+
+  async reload() {
+    this.pill('已連線', 'ok');
+    $('[data-meta]', this.root).textContent = 'USB 線';
+  }
+
+  syncClock() {
+    const now = new Date();
+    return this.run('同步時間', () => this.driver.syncClock(now), `已設成 ${now.toLocaleString('zh-TW', { hour12: false })}`);
+  }
+
+  async loadPicture(file) {
+    if (!file) return;
+    try {
+      this.picture = await createImageBitmap(file);
+      this.drawPicture();
+      this.message(`已載入 ${file.name}`);
+    } catch {
+      this.picture = null;
+      this.message('讀不到這張圖片', 'error');
+    }
+    this.refreshControls();
+  }
+
+  drawPicture() {
+    if (!this.picture) return;
+    const mode = $('[data-f="picture-fit"]', this.root).value;
+    this.pictureData = fit(this.picture, this.picture.width, this.picture.height, al80.WIDTH, al80.HEIGHT, mode);
+    $('[data-c="picture"]', this.root).getContext('2d').putImageData(this.pictureData, 0, 0);
+  }
+
+  writePicture() {
+    const dots = al80.encodePixels(this.pictureData.data);
+    return this.run('寫入圖片', () => this.driver.writePicture(dots), '已寫入圖片；按「顯示：圖片」切過去看');
+  }
+
+  async loadGif() {
+    const file = $('[data-f="gif"]', this.root).files[0];
+    if (!file) return;
+    const slot = this.slot();
+    const height = al80.SLOTS[slot][1];
+    const canvas = $('[data-c="gif"]', this.root);
+    canvas.height = height;
+    this.stop();
+    try {
+      const all = await decodeAnimation(file, al80.WIDTH, height, $('[data-f="gif-fit"]', this.root).value);
+      const want = slot === 2 ? al80.BOOT_FRAMES : Math.min(all.length, al80.MAX_FRAMES);
+      const frames = all.length === want ? all : spread(all, want);
+      const total = all.reduce((sum, f) => sum + f.ms, 0);
+      const fps = Math.max(1, Math.min(30, Math.round((all.length * 1000) / (total || all.length * 100))));
+      $('[data-f="fps"]', this.root).value = fps;
+      $('[data-o="fps"]', this.root).textContent = fps;
+      this.gif = { frames, name: file.name };
+      $('[data-gif-info]', this.root).textContent = `${file.name}：原本 ${all.length} 格，寫入 ${frames.length} 格，`
+        + `建議速度 ${fps} FPS（依 GIF 本身的速度算的）。`;
+      this.message(`已載入 ${file.name}`);
+      this.play(0);
+    } catch (error) {
+      this.gif = null;
+      this.message(`讀不到這個 GIF（${error.message}）`, 'error');
+    }
+    this.refreshControls();
+  }
+
+  play(index) {
+    if (!this.gif) return;
+    const { frames } = this.gif;
+    $('[data-c="gif"]', this.root).getContext('2d').putImageData(frames[index % frames.length].image, 0, 0);
+    this.playTimer = setTimeout(() => this.play(index + 1), 1000 / this.fps());
+  }
+
+  async writeGif() {
+    const [slot, fps] = [this.slot(), this.fps()];
+    const height = al80.SLOTS[slot][1];
+    const frames = this.gif.frames.map((f) => al80.encodePixels(f.image.data, al80.WIDTH, height));
+    const ok = await this.run(`寫入 ${frames.length} 格 GIF`, async () => {
+      await this.driver.writeGif(frames, {
+        slot, fps, onProgress: (n, total) => this.message(`寫入 GIF：${n} / ${total} 格…`),
+      });
+      return true;
+    }, `已把 ${frames.length} 格寫到「${al80.SLOTS[slot][0]}」，速度 ${fps} FPS；按「顯示：GIF」切過去看`);
+    if (ok) store.set('al80.fps', fps);
+  }
+}
+
 const panels = new Map(); // HIDDevice -> Panel
-const PANELS = new Map([[AulaSC380, MousePanel], [Ctrl87, KeyboardPanel]]);
+const PANELS = new Map([[AulaSC380, MousePanel], [Ctrl87, KeyboardPanel], [AL80Screen, ScreenPanel]]);
 
 function updateEmpty() {
   $('#empty').hidden = panels.size > 0;

@@ -1,2 +1,2 @@
 Copied from https://github.com/Chang-Ning-Hao/device-hub src/ by tools/sync-lib.mjs.
-Commit: 8b9f3c77362b29ce310441a81544b69a221bd37d
+Commit: d231ae08235ac5b6bb85ab2ef3167454eb1e63d2
