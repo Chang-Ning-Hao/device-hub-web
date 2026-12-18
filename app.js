@@ -1,4 +1,4 @@
-import { DRIVERS, AulaSC380, Ctrl87, AL80Screen, driverFor, sameLink, supported, VERSION, sc380, ctrl87, matrix, al80 } from './lib/device-hub/index.js?v=8';
+import { DRIVERS, AulaSC380, Ctrl87, AL80Screen, driverFor, sameLink, supported, VERSION, sc380, ctrl87, matrix, al80 } from './lib/device-hub/index.js?v=9';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -857,36 +857,54 @@ function updateEmpty() {
   $('#empty').hidden = panels.size > 0;
 }
 
+/** Opens a panel for device; returns what happened, in words. */
 function attach(device) {
   const Driver = driverFor(device);
-  if (!Driver || panels.has(device)) return;
-  // One panel per link: a receiver can show up as several HID devices, but the
-  // same mouse on its receiver and on its cable gets a panel for each.
-  const driver = new Driver(device);
-  if ([...panels.values()].some((p) => sameLink(p.driver, driver))) return;
-  const panel = new (PANELS.get(Driver))(driver);
-  panels.set(device, panel);
-  $('#devices').append(panel.root);
-  updateEmpty();
-  panel.start();
+  if (!Driver) return '沒有對得上的驅動';
+  if (panels.has(device)) return '已經開著';
+  try {
+    // One panel per link: a receiver can show up as several HID devices, but the
+    // same mouse on its receiver and on its cable gets a panel for each.
+    const driver = new Driver(device);
+    if ([...panels.values()].some((p) => sameLink(p.driver, driver))) return '同一條連線已經有卡片';
+    const panel = new (PANELS.get(Driver))(driver);
+    panels.set(device, panel);
+    $('#devices').append(panel.root);
+    updateEmpty();
+    panel.start().catch((error) => status(`${Driver.label} 開啟時出錯：${error.stack ?? error}`, true));
+    return '已開啟卡片';
+  } catch (error) {
+    status(`${Driver.label} 卡片出錯：${error.stack ?? error}`, true);
+    return `出錯：${error.message}`;
+  }
+}
+
+/** A line under the header saying what the last connect did. */
+function status(text, error = false) {
+  const node = $('#status');
+  node.hidden = !text;
+  node.textContent = text;
+  node.classList.toggle('error', error);
 }
 
 async function connect() {
   let devices;
+  status('開啟選擇視窗…');
   try {
     devices = await navigator.hid.requestDevice({ filters: DRIVERS.flatMap((Driver) => Driver.filters) });
   } catch (error) {
-    alert(error.message);
+    status(`選擇視窗出錯：${error.message}`, true);
     return;
   }
-  if (!devices.length) return; // The picker was closed.
-  const usable = devices.filter((d) => driverFor(d));
-  if (!usable.length) {
-    alert(`選到的裝置沒有可用的設定介面。Chrome 看到的是：\n\n${devices.map(describe).join('\n\n')}`);
-    showUnmatched();
+  if (!devices.length) {
+    status('沒有選到裝置（選擇視窗被關掉，或 Chrome 沒有交回裝置）。');
     return;
   }
-  usable.forEach(attach);
+  const lines = devices.map((d) => {
+    const Driver = driverFor(d);
+    return `${describe(d)}\n  → ${Driver ? `對上「${Driver.label}」，${attach(d)}` : '沒有對得上的驅動'}`;
+  });
+  status(`Chrome 交回 ${devices.length} 個裝置：\n\n${lines.join('\n\n')}`);
   showUnmatched();
 }
 
@@ -913,6 +931,8 @@ function init() {
   button.onclick = connect;
   $('#add').append(button);
   navigator.hid.addEventListener('connect', (event) => attach(event.device));
+  window.addEventListener('error', (event) => status(`網頁出錯：${event.message}`, true));
+  window.addEventListener('unhandledrejection', (event) => status(`網頁出錯：${event.reason?.stack ?? event.reason}`, true));
   navigator.hid.addEventListener('disconnect', (event) => panels.get(event.device)?.remove());
   navigator.hid.getDevices().then((devices) => devices.forEach(attach)).then(showUnmatched);
 }
